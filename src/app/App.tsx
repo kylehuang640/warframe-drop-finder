@@ -1,18 +1,32 @@
-import { Disclaimer } from '@/shared/components/Disclaimer';
+import { useEffect } from 'react';
+import { ItemPage } from '@/features/item/ItemPage';
+import { SearchPage } from '@/features/search/SearchPage';
 import { t } from '@/i18n';
+import { Disclaimer } from '@/shared/components/Disclaimer';
+import { homeHref, useRoute } from '@/shared/lib/hashRoute';
+import { DataProvider } from './DataProvider';
 
-/** 應用程式根元件。M2 起在此掛載路由與各 feature 頁面。 */
+/** 應用程式根元件：標題列、資料載入、依 hash 路由切換頁面。 */
 export function App() {
+  const route = useRoute();
+
+  // 換頁時回到頁面頂端
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
+
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-4">
-      <header className="py-10">
-        <h1 className="text-2xl font-bold tracking-tight">{t('app.title')}</h1>
+      <header className="py-8">
+        <a href={homeHref} className="block">
+          <h1 className="text-2xl font-bold tracking-tight">{t('app.title')}</h1>
+        </a>
         <p className="mt-2 text-slate-600 dark:text-slate-400">{t('app.tagline')}</p>
       </header>
       <main className="flex-1">
-        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700">
-          {t('app.placeholder')}
-        </p>
+        <DataProvider>
+          {route.name === 'item' ? <ItemPage id={route.id} /> : <SearchPage />}
+        </DataProvider>
       </main>
       <Disclaimer />
     </div>

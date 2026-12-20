@@ -14,6 +14,22 @@
                                   core/（expandRecipe / rankSources / bestSpots）
 ```
 
+## 前端資料流
+
+```
+index.html → main.tsx → App
+                         ├─ DataProvider：fetch public/data/*.json → buildCatalog（core/catalog）
+                         └─ hash 路由（shared/lib/hashRoute）
+                              ├─ #/                SearchPage → core/search
+                              └─ #/item/<id>       ItemPage → ItemView
+                                                     ├─ core/recipe.expandRecipe（BOM）
+                                                     └─ shared/components/SourceBlocks
+                                                          └─ core/sources（掉落／商人分流與排序）
+```
+
+- 路由用 hash：GitHub Pages 沒有伺服器端改寫，重新整理與分享連結才不會 404。
+- `ItemView` 只吃傳入的 `catalog`，不碰 context，方便用 `renderToString` 測試。
+
 ## 關鍵原則
 
 - **資料與程式分離**：遊戲數字只存在 `public/data`，程式不寫死。
