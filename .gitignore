@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+# 上游原始資料（由 npm run data:fetch 產生，不進版控）
+raw/*
+!raw/.gitkeep
