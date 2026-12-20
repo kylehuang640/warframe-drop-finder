@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-20T09:19:34.203Z",
+  "upstream": {
+    "dropData": {
+      "hash": "62a31dc5c65e76de178b7ed5fbf465b7",
+      "timestamp": 1797527080459,
+      "modified": 1797517349000
+    },
+    "items": {
+      "repo": "WFCD/warframe-items",
+      "sha": "a4ee6215fd471469ecf33df14d62a720bea37d61"
+    }
+  },
+  "stats": {
+    "items": 5049,
+    "recipes": 1037,
+    "sourceKeys": 1435,
+    "sourceRows": 25720,
+    "unmatchedDropNames": 879
+  }
+}
