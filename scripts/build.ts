@@ -6,13 +6,29 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SCHEMA_VERSION, type DataStats, type Meta, type SourcesMap } from '../src/core/types';
 import { buildItems, type RawItem } from './lib/buildItems';
+import { parseManualVendors, type ManualOffer } from './lib/manualVendors';
 import { normalizeSources } from './lib/normalizeSources';
-import { OUT_DIR, RAW_DIR } from './lib/paths';
+import { MANUAL_DIR, OUT_DIR, RAW_DIR } from './lib/paths';
 import type { DropDataAll, FetchManifest } from './lib/upstream';
 import { computeStats, validateDataset, type Dataset } from './lib/validate';
 
 async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await readFile(file, 'utf8')) as T;
+}
+
+async function readManualOffers(): Promise<ManualOffer[]> {
+  let input: unknown;
+  try {
+    input = await readJson<unknown>(path.join(MANUAL_DIR, 'vendors.manual.json'));
+  } catch {
+    return []; // 檔案不存在視為沒有人工資料
+  }
+  const { offers, errors } = parseManualVendors(input);
+  if (errors.length > 0) {
+    for (const error of errors) console.error(`✗ vendors.manual.json：${error}`);
+    throw new Error('人工商人清單格式錯誤，未寫入 public/data');
+  }
+  return offers;
 }
 
 async function readBaseline(): Promise<DataStats | undefined> {
@@ -38,7 +54,12 @@ async function main(): Promise<void> {
 
   const dropData = await readJson<DropDataAll>(path.join(RAW_DIR, 'drop-data', 'all.json'));
   const wanted = new Set(items.flatMap((item) => item.dropKeys));
-  const normalized = normalizeSources(dropData, wanted);
+  const normalized = normalizeSources(dropData, wanted, await readManualOffers());
+  if (normalized.manualUnmatched.length > 0) {
+    throw new Error(
+      `vendors.manual.json 有找不到對應物品的名稱：${normalized.manualUnmatched.join(', ')}`,
+    );
+  }
 
   // key 排序，讓輸出穩定、git diff 乾淨
   const sources: SourcesMap = {};

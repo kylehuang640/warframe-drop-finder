@@ -27,4 +27,6 @@
 - [x] `npm run data:validate`：必要欄位、ID 重複、配方引用、機率範圍、筆數驟降
 - [x] 單元測試（轉換、驗證）；`npm run check` 含資料驗證
 - [x] 資料契約文件 `docs/DATA_SCHEMA.md`
-- [ ] 待決策：商人（syndicates）兌換是否納入、零件製作材料缺口（見 DATA_SCHEMA「範圍外」）
+- [x] 商人購買納入資料（聲望兌換 + 人工維護入口，見 ADR 0002）；顯示於 M2/M3 實作
+- [ ] 待補：Baro Ki'Teer 的實際販售資料（`data-src/vendors.manual.json` 目前是空的）
+- [ ] 已知缺口：零件本身的製作材料上游沒有（見 DATA_SCHEMA「範圍外」）

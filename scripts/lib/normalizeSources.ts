@@ -1,5 +1,6 @@
 import type { DropSource, SourceKind, SourcesMap } from '../../src/core/types';
 import { parseDropName } from './dropName';
+import type { ManualOffer } from './manualVendors';
 import type { BountyTable, DropDataAll } from './upstream';
 
 interface Row {
@@ -19,7 +20,12 @@ export interface NormalizeResult {
   unmatched: Map<string, number>;
   /** 結構不符預期而略過的列數。 */
   malformed: number;
+  /** 人工維護清單中對不上任何物品的名稱（多半是拼字錯誤，build 會讓流程失敗）。 */
+  manualUnmatched: string[];
 }
+
+// 例如 "Axidrol Alloy X20 Blueprint" → "Axidrol Alloy"
+const BLUEPRINT_NAME = /^(.+?)(?: X\d+)? Blueprint$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -43,7 +49,11 @@ function toRow(value: unknown): Row | null {
  * 將 warframe-drop-data 的各區段攤平成「物品名稱 → 來源列表」。
  * 只保留名稱出現在 `wanted`（即 items.json 的 dropKeys）的列，避免輸出被 Mod、Credits 等灌爆。
  */
-export function normalizeSources(all: DropDataAll, wanted: ReadonlySet<string>): NormalizeResult {
+export function normalizeSources(
+  all: DropDataAll,
+  wanted: ReadonlySet<string>,
+  manualOffers: readonly ManualOffer[] = [],
+): NormalizeResult {
   const sources: SourcesMap = {};
   const unmatched = new Map<string, number>();
   let rows = 0;
@@ -187,5 +197,56 @@ export function normalizeSources(all: DropDataAll, wanted: ReadonlySet<string>):
     }
   }
 
-  return { sources, rows, unmatched, malformed };
+  // 7) 商人（聲望兌換）：syndicates → [{ item, place: "商人, 階級", standing }]
+  for (const [group, offers] of Object.entries(all.syndicates ?? {})) {
+    for (const offer of offers) {
+      const standing = offer.standing;
+      if (typeof standing !== 'number' || !Number.isInteger(standing) || standing < 1) {
+        malformed += 1;
+        continue;
+      }
+      const place = typeof offer.place === 'string' ? offer.place : group;
+      const comma = place.lastIndexOf(', ');
+      const vendorName = comma > 0 ? place.slice(0, comma) : place;
+      const rank = comma > 0 ? place.slice(comma + 2) : undefined;
+      const itemName = typeof offer.item === 'string' ? offer.item.trim() : '';
+
+      // 商品名稱直接對得上就用；否則若是 "<素材> [X20] Blueprint"，連到該素材並標示為藍圖。
+      let key = itemName;
+      let blueprint = false;
+      if (!wanted.has(itemName)) {
+        const base = BLUEPRINT_NAME.exec(itemName)?.[1];
+        if (base && wanted.has(base)) {
+          key = base;
+          blueprint = true;
+        }
+      }
+      add(
+        { itemName: key, rarity: offer.rarity, chance: offer.chance },
+        { kind: 'vendor', place: vendorName, mode: group, ...(rank ? { rank } : {}) },
+        { cost: [{ currency: 'standing', amount: standing }], ...(blueprint ? { blueprint } : {}) },
+      );
+    }
+  }
+
+  // 8) 人工維護的商人清單（上游沒有的，例如 Baro Ki'Teer）
+  const manualUnmatched: string[] = [];
+  for (const offer of manualOffers) {
+    if (!wanted.has(offer.item)) {
+      manualUnmatched.push(offer.item);
+      continue;
+    }
+    add(
+      { itemName: offer.item, rarity: 'Unknown', chance: 100 },
+      {
+        kind: 'vendor',
+        place: offer.vendor,
+        mode: offer.group,
+        ...(offer.rank ? { rank: offer.rank } : {}),
+      },
+      { cost: offer.cost, availability: offer.availability },
+    );
+  }
+
+  return { sources, rows, unmatched, malformed, manualUnmatched };
 }

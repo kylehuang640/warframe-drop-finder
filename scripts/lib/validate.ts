@@ -41,9 +41,15 @@ export function computeStats(
     recipes: Object.keys(ds.recipes).length,
     sourceKeys: Object.keys(ds.sources).length,
     sourceRows: Object.values(ds.sources).reduce((sum, rows) => sum + rows.length, 0),
+    vendorRows: Object.values(ds.sources).reduce(
+      (sum, rows) => sum + rows.filter((row) => row.kind === 'vendor').length,
+      0,
+    ),
     unmatchedDropNames,
   };
 }
+
+const CURRENCIES = new Set(['standing', 'ducats', 'credits']);
 
 function checkSource(key: string, s: DropSource, errors: string[]): void {
   if (!s.place) errors.push(`sources["${key}"] 缺少 place`);
@@ -55,6 +61,16 @@ function checkSource(key: string, s: DropSource, errors: string[]): void {
     s.chance > MAX_CHANCE
   ) {
     errors.push(`sources["${key}"] chance 不合法（需 0–${MAX_CHANCE}）：${String(s.chance)}`);
+  }
+  if (s.kind === 'vendor') {
+    if (!s.cost || s.cost.length === 0) errors.push(`sources["${key}"] 商人來源缺少 cost`);
+    for (const c of s.cost ?? []) {
+      if (!CURRENCIES.has(c.currency) || !Number.isInteger(c.amount) || c.amount < 1) {
+        errors.push(`sources["${key}"] 商人 cost 不合法：${JSON.stringify(c)}`);
+      }
+    }
+  } else if (s.cost || s.rank || s.blueprint || s.availability) {
+    errors.push(`sources["${key}"] 非商人來源不應有 cost/rank/blueprint/availability`);
   }
   if (!Number.isFinite(s.quantity) || s.quantity < 1) {
     errors.push(`sources["${key}"] quantity 不合法：${String(s.quantity)}`);
