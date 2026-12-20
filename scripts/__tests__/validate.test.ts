@@ -35,6 +35,9 @@ function makeDataset(over: Partial<Dataset> = {}): Dataset {
       recipes: Object.keys(merged.recipes).length,
       sourceKeys: Object.keys(merged.sources).length,
       sourceRows: Object.values(merged.sources).flat().length,
+      vendorRows: Object.values(merged.sources)
+        .flat()
+        .filter((row) => row.kind === 'vendor').length,
       unmatchedDropNames: 0,
     },
   };
@@ -121,5 +124,50 @@ describe('validateDataset', () => {
     const ds = makeDataset();
     ds.meta.schemaVersion = SCHEMA_VERSION + 1;
     expect(validateDataset(ds, undefined, NO_FLOORS).errors.join('\n')).toContain('schemaVersion');
+  });
+
+  it('商人來源必須有合法 cost', () => {
+    const noCost = validateDataset(
+      makeDataset({ sources: { A: [source({ kind: 'vendor' })] } }),
+      undefined,
+      NO_FLOORS,
+    );
+    expect(noCost.errors.join('\n')).toContain('缺少 cost');
+
+    const badCost = validateDataset(
+      makeDataset({
+        sources: { A: [source({ kind: 'vendor', cost: [{ currency: 'standing', amount: 0 }] })] },
+      }),
+      undefined,
+      NO_FLOORS,
+    );
+    expect(badCost.errors.join('\n')).toContain('cost 不合法');
+
+    const ok = validateDataset(
+      makeDataset({
+        sources: {
+          A: [
+            source({
+              kind: 'vendor',
+              cost: [
+                { currency: 'ducats', amount: 100 },
+                { currency: 'credits', amount: 20000 },
+              ],
+              availability: 'rotating',
+            }),
+          ],
+        },
+      }),
+      undefined,
+      NO_FLOORS,
+    );
+    expect(ok.errors).toEqual([]);
+  });
+
+  it('非商人來源不可帶商人欄位', () => {
+    const ds = makeDataset({
+      sources: { A: [source({ cost: [{ currency: 'standing', amount: 1 }] })] },
+    });
+    expect(validateDataset(ds, undefined, NO_FLOORS).errors.join('\n')).toContain('非商人來源');
   });
 });

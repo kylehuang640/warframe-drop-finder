@@ -54,6 +54,16 @@ export interface DropDataAll {
   keyRewards?: Array<{ keyName?: string; rewards?: unknown }>;
   sortieRewards?: unknown[];
   transientRewards?: Array<{ objectiveName?: string; rewards?: unknown[] }>;
+  syndicates?: Record<
+    string,
+    Array<{
+      item?: unknown;
+      rarity?: unknown;
+      chance?: unknown;
+      place?: unknown;
+      standing?: unknown;
+    }>
+  >;
   relics?: Array<{ tier?: string; relicName?: string; state?: string; rewards?: unknown[] }>;
 }
 

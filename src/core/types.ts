@@ -2,7 +2,7 @@
  * 資料契約：scripts（產生端）與前端（讀取端）共用的型別。
  * 修改欄位時必須同步提高 SCHEMA_VERSION，並更新 docs/DATA_SCHEMA.md。
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** items.json 的一筆。id 為 warframe-items 的 uniqueName（穩定、全域唯一）。 */
 export interface Item {
@@ -34,9 +34,25 @@ export interface Recipe {
   consumeOnBuild?: boolean;
 }
 
-export type SourceKind = 'mission' | 'enemy' | 'bounty' | 'relic' | 'sortie' | 'key' | 'transient';
+export type SourceKind =
+  'mission' | 'enemy' | 'bounty' | 'relic' | 'sortie' | 'key' | 'transient' | 'vendor';
 
-/** sources.json 的一筆掉落來源。chance 一律為上游原值（百分比），不得換算。 */
+/** 商人收取的貨幣。聲望商人用 standing；虛空商人 Baro Ki'Teer 用 ducats + credits。 */
+export type VendorCurrency = 'standing' | 'ducats' | 'credits';
+
+export interface VendorCost {
+  currency: VendorCurrency;
+  amount: number;
+}
+
+/** always＝常駐販售；rotating＝輪替庫存（例如 Baro 每次來訪不同，以遊戲內為準）。 */
+export type VendorAvailability = 'always' | 'rotating';
+
+/**
+ * sources.json 的一筆來源（掉落或商人販售）。
+ * chance 一律為上游原值（百分比），不得換算。
+ * kind === 'vendor' 時 chance 不是機率（固定 100），UI 不得顯示，改顯示 cost。
+ */
 export interface DropSource {
   kind: SourceKind;
   /** 地點或來源名稱，例如 "Mantle (Earth)"、"Techrot Motherboard Cluster"。 */
@@ -56,6 +72,14 @@ export interface DropSource {
   /** 敵人藍圖表專用：敵人本身掉落該表的機率（上游原值）。 */
   enemyItemDropChance?: number;
   enemyBlueprintDropChance?: number;
+  /** 僅 vendor：花費（可同時有多種貨幣，例如 ducats + credits）。 */
+  cost?: VendorCost[];
+  /** 僅 vendor：購買所需階級，例如 "Old Mate"。 */
+  rank?: string;
+  /** 僅 vendor：商人賣的是這個素材的「藍圖」，不是素材本身，需再製作。 */
+  blueprint?: boolean;
+  /** 僅 vendor：預設視為 always。 */
+  availability?: VendorAvailability;
 }
 
 /** sources.json：key 為掉落表使用的名稱（已去除數量前綴）。 */
@@ -66,6 +90,8 @@ export interface DataStats {
   recipes: number;
   sourceKeys: number;
   sourceRows: number;
+  /** sourceRows 中 kind === 'vendor' 的筆數。 */
+  vendorRows: number;
   /** 掉落表中找不到對應物品的名稱數（多為 Mod、Credits 等本專案範圍外的項目）。 */
   unmatchedDropNames: number;
 }
