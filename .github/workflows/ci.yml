@@ -1,8 +1,10 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches:
+      0: main
   pull_request:
+      0: main
 
 jobs:
   check:
