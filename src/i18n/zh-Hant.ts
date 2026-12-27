@@ -9,8 +9,13 @@ export const zhHant = {
   'data.error': '資料載入失敗：{message}',
   'data.retry': '重試',
 
+  'locale.label': '語言',
+  'locale.zh': '中文',
+  'locale.en': 'EN',
+
+  'search.matchedAs': '符合：{name}',
   'search.label': '搜尋物品',
-  'search.placeholder': '輸入英文名稱，例如 Excalibur、Soma、Neural Sensors',
+  'search.placeholder': '輸入中文或英文名稱，例如 蛻變賜力、Excalibur、Neural Sensors',
   'search.noResults': '找不到符合「{query}」的物品',
   'search.resultCount': '{n} 筆結果',
   'search.resultCountMax': '顯示前 {n} 筆結果，請輸入更完整的名稱縮小範圍',
@@ -76,4 +81,6 @@ export const zhHant = {
   'category.Misc': '雜項',
   'category.Components': '零件',
   'category.Gear': '裝備',
+  'category.Mods': 'Mod',
+  'category.Arcanes': 'Arcane',
 } as const;

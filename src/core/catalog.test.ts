@@ -8,6 +8,27 @@ describe('catalog', () => {
     expect(miniCatalog.displayName('/w/frame')).toBe('Test Frame');
   });
 
+  it('依語言取名稱：中文缺少時逐層回退到英文，零件組合「成品＋零件」', () => {
+    expect(miniCatalog.displayName('/w/frame', 'zh-Hant')).toBe('測試戰甲');
+    expect(miniCatalog.displayName('/c/chassis', 'zh-Hant')).toBe('測試戰甲 機體');
+    expect(miniCatalog.displayName('/c/chassis', 'en')).toBe('Test Frame Chassis');
+    // 沒有中文名稱的物品回到英文
+    expect(miniCatalog.displayName('/r/ore', 'zh-Hant')).toBe('Ore');
+  });
+
+  it('nameSet：簡中缺少時回退到繁中，再回退到英文', () => {
+    expect(miniCatalog.nameSet('/w/frame')).toEqual({
+      en: 'Test Frame',
+      tc: '測試戰甲',
+      zh: '試驗戰甲',
+    });
+    expect(miniCatalog.nameSet('/c/chassis')).toMatchObject({
+      tc: '測試戰甲 機體',
+      zh: '試驗戰甲 機體',
+    });
+    expect(miniCatalog.nameSet('/r/ore')).toEqual({ en: 'Ore', tc: 'Ore', zh: 'Ore' });
+  });
+
   it('找不到物品時顯示 id 而不是崩潰', () => {
     expect(miniCatalog.displayName('/ghost')).toBe('/ghost');
     expect(miniCatalog.sourcesOf('/ghost')).toEqual([]);

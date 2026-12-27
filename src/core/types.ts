@@ -2,7 +2,21 @@
  * 資料契約：scripts（產生端）與前端（讀取端）共用的型別。
  * 修改欄位時必須同步提高 SCHEMA_VERSION，並更新 docs/DATA_SCHEMA.md。
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+
+/**
+ * 官方在地化名稱（來自遊戲本身的字串表，經 warframe-items 整理）。
+ * 只存與英文不同的值；缺少的欄位請依序回退（見 core/catalog 的 nameIn）。
+ */
+export interface ItemNames {
+  /** 台灣官方繁體中文（tc）。 */
+  tc?: string;
+  /**
+   * 中國官方簡體中文（zh）轉成繁體字（OpenCC）。
+   * 兩地官方譯名常不同（例如 Molt Augmented：tc「蛻變賜力」、zh「蛻化·升騰」），搜尋時兩套都要能命中。
+   */
+  zh?: string;
+}
 
 /** items.json 的一筆。id 為 warframe-items 的 uniqueName（穩定、全域唯一）。 */
 export interface Item {
@@ -17,6 +31,8 @@ export interface Item {
   dropKeys: string[];
   /** 零件所屬的成品 id（用來區分同名零件）。 */
   parentIds?: string[];
+  /** 官方中文名稱；零件只含零件本身的名稱（例如「機體」），完整顯示名稱由前端組合。 */
+  names?: ItemNames;
 }
 
 export interface RecipeComponent {
@@ -72,6 +88,8 @@ export interface DropSource {
   /** 敵人藍圖表專用：敵人本身掉落該表的機率（上游原值）。 */
   enemyItemDropChance?: number;
   enemyBlueprintDropChance?: number;
+  /** Mod／奧祕：敵人本身掉落 Mod 的機率（上游原值）。 */
+  enemyModDropChance?: number;
   /** 僅 vendor：花費（可同時有多種貨幣，例如 ducats + credits）。 */
   cost?: VendorCost[];
   /** 僅 vendor：購買所需階級，例如 "Old Mate"。 */
@@ -94,6 +112,8 @@ export interface DataStats {
   vendorRows: number;
   /** 掉落表中找不到對應物品的名稱數（多為 Mod、Credits 等本專案範圍外的項目）。 */
   unmatchedDropNames: number;
+  /** 有官方中文名稱的物品數。 */
+  localizedItems: number;
 }
 
 export interface Meta {

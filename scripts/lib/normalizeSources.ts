@@ -20,15 +20,62 @@ export interface NormalizeResult {
   unmatched: Map<string, number>;
   /** 結構不符預期而略過的列數。 */
   malformed: number;
+  /** 合併掉的重複列數（同一事實在不同區段重複出現）。 */
+  duplicatesRemoved: number;
   /** 人工維護清單中對不上任何物品的名稱（多半是拼字錯誤，build 會讓流程失敗）。 */
   manualUnmatched: string[];
 }
+
+// 商人以「Mod 名稱 (戰甲／武器名稱)」販售增幅 Mod，例如 "Ore Gaze (Atlas)" → "Ore Gaze"
+const PAREN_SUFFIX = /^(.+?) \([^)]+\)$/;
 
 // 例如 "Axidrol Alloy X20 Blueprint" → "Axidrol Alloy"
 const BLUEPRINT_NAME = /^(.+?)(?: X\d+)? Blueprint$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 數字或數字字串（上游偶爾把機率寫成 "100.00"）。 */
+function toNumber(value: unknown): number | undefined {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+}
+
+const EXTRA_FIELDS = [
+  'enemyItemDropChance',
+  'enemyBlueprintDropChance',
+  'enemyModDropChance',
+] as const;
+
+/**
+ * 合併重複列：上游的「敵人 → 物品」與「物品 → 敵人」是同一批事實的兩種索引，
+ * 兩邊都收進來會讓畫面顯示兩次。身分相同（來源、機率、稀有度…）的列只留一筆，
+ * 並保留任一邊提供的額外機率欄位。
+ */
+function dedupe(sources: SourcesMap): number {
+  let removed = 0;
+  for (const [key, rows] of Object.entries(sources)) {
+    const unique = new Map<string, DropSource>();
+    for (const row of rows) {
+      const identity: Record<string, unknown> = { ...row };
+      for (const field of EXTRA_FIELDS) delete identity[field];
+      const signature = JSON.stringify(
+        Object.entries(identity).sort(([a], [b]) => (a < b ? -1 : 1)),
+      );
+      const existing = unique.get(signature);
+      if (!existing) {
+        unique.set(signature, row);
+        continue;
+      }
+      removed += 1;
+      for (const field of EXTRA_FIELDS) {
+        if (existing[field] === undefined && row[field] !== undefined) existing[field] = row[field];
+      }
+    }
+    sources[key] = [...unique.values()];
+  }
+  return removed;
 }
 
 function toRow(value: unknown): Row | null {
@@ -55,6 +102,17 @@ export function normalizeSources(
   manualOffers: readonly ManualOffer[] = [],
 ): NormalizeResult {
   const sources: SourcesMap = {};
+
+  // 上游兩邊大小寫不一致（drop-data 的 "Path of Statues" ↔ items 的 "Path Of Statues"）。
+  // 先精確比對；失敗時才用小寫比對，且只在唯一對應時採用（不唯一就視為對不上，寧缺勿濫）。
+  const byLower = new Map<string, string | null>();
+  for (const key of wanted) {
+    const lower = key.toLowerCase();
+    byLower.set(lower, byLower.has(lower) ? null : key);
+  }
+  const resolve = (name: string): string | undefined =>
+    wanted.has(name) ? name : (byLower.get(name.toLowerCase()) ?? undefined);
+
   const unmatched = new Map<string, number>();
   let rows = 0;
   let malformed = 0;
@@ -67,8 +125,10 @@ export function normalizeSources(
     }
     // 先以完整名稱比對（例如 "2X Forma Blueprint" 的整串），再嘗試去除數量前綴。
     const whole = row.itemName.trim();
-    const parsed = wanted.has(whole) ? { name: whole, quantity: 1 } : parseDropName(whole);
-    if (!wanted.has(parsed.name)) {
+    const wholeKey = resolve(whole);
+    const parsed = wholeKey ? { name: wholeKey, quantity: 1 } : parseDropName(whole);
+    const key = resolve(parsed.name);
+    if (!key) {
       unmatched.set(parsed.name, (unmatched.get(parsed.name) ?? 0) + 1);
       return;
     }
@@ -81,7 +141,7 @@ export function normalizeSources(
       chance: row.chance,
       quantity: parsed.quantity,
     };
-    (sources[parsed.name] ??= []).push(source);
+    (sources[key] ??= []).push(source);
     rows += 1;
   };
 
@@ -142,6 +202,36 @@ export function normalizeSources(
           ...(typeof itemChance === 'number' ? { enemyItemDropChance: itemChance } : {}),
           ...(typeof bpChance === 'number' ? { enemyBlueprintDropChance: bpChance } : {}),
         },
+      );
+    }
+  }
+
+  // 4b) Mod／奧祕：敵人 → Mod 與 Mod → 敵人（同一批事實的兩種索引，之後會去重）
+  for (const enemy of all.enemyModTables ?? []) {
+    const tableChance = toNumber(enemy.enemyModDropChance);
+    for (const raw of enemy.mods ?? []) {
+      if (!isRecord(raw)) {
+        malformed += 1;
+        continue;
+      }
+      add(
+        { ...raw, itemName: raw['modName'] },
+        { kind: 'enemy', place: enemy.enemyName ?? 'Unknown enemy' },
+        tableChance !== undefined ? { enemyModDropChance: tableChance } : {},
+      );
+    }
+  }
+  for (const mod of all.modLocations ?? []) {
+    for (const raw of mod.enemies ?? []) {
+      if (!isRecord(raw)) {
+        malformed += 1;
+        continue;
+      }
+      const dropChance = toNumber(raw['enemyModDropChance']);
+      add(
+        { ...raw, itemName: mod.modName },
+        { kind: 'enemy', place: String(raw['enemyName'] ?? 'Unknown enemy') },
+        dropChance !== undefined ? { enemyModDropChance: dropChance } : {},
       );
     }
   }
@@ -214,11 +304,14 @@ export function normalizeSources(
       // 商品名稱直接對得上就用；否則若是 "<素材> [X20] Blueprint"，連到該素材並標示為藍圖。
       let key = itemName;
       let blueprint = false;
-      if (!wanted.has(itemName)) {
+      if (!resolve(itemName)) {
         const base = BLUEPRINT_NAME.exec(itemName)?.[1];
-        if (base && wanted.has(base)) {
+        const bare = PAREN_SUFFIX.exec(itemName)?.[1];
+        if (base && resolve(base)) {
           key = base;
           blueprint = true;
+        } else if (bare && resolve(bare)) {
+          key = bare;
         }
       }
       add(
@@ -232,7 +325,7 @@ export function normalizeSources(
   // 8) 人工維護的商人清單（上游沒有的，例如 Baro Ki'Teer）
   const manualUnmatched: string[] = [];
   for (const offer of manualOffers) {
-    if (!wanted.has(offer.item)) {
+    if (!resolve(offer.item)) {
       manualUnmatched.push(offer.item);
       continue;
     }
@@ -248,5 +341,13 @@ export function normalizeSources(
     );
   }
 
-  return { sources, rows, unmatched, malformed, manualUnmatched };
+  const duplicatesRemoved = dedupe(sources);
+  return {
+    sources,
+    rows: rows - duplicatesRemoved,
+    unmatched,
+    malformed,
+    duplicatesRemoved,
+    manualUnmatched,
+  };
 }

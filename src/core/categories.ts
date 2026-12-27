@@ -13,6 +13,8 @@ export const CATEGORY_RANK: Readonly<Record<string, number>> = {
   Railjack: 1,
   Resources: 2,
   Misc: 3,
+  Mods: 3,
+  Arcanes: 3,
   Components: 4,
   Gear: 5,
 };

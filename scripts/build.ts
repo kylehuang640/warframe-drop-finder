@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SCHEMA_VERSION, type DataStats, type Meta, type SourcesMap } from '../src/core/types';
 import { buildItems, type RawItem } from './lib/buildItems';
+import { createLocalizer, type LocaleFile } from './lib/localize';
 import { parseManualVendors, type ManualOffer } from './lib/manualVendors';
 import { normalizeSources } from './lib/normalizeSources';
 import { MANUAL_DIR, OUT_DIR, RAW_DIR } from './lib/paths';
@@ -50,7 +51,17 @@ async function main(): Promise<void> {
       path.join(RAW_DIR, 'items', `${category}.json`),
     );
   }
-  const { items, recipes } = buildItems(byCategory);
+  // 官方中文名稱（舊版 manifest 沒有 locales 時略過，網站會退回只顯示英文）
+  const locales = manifest.items.locales ?? [];
+  const localize = locales.includes('tc')
+    ? createLocalizer(
+        await readJson<LocaleFile>(path.join(RAW_DIR, 'items', 'i18n', 'tc.json')),
+        locales.includes('zh')
+          ? await readJson<LocaleFile>(path.join(RAW_DIR, 'items', 'i18n', 'zh.json'))
+          : {},
+      )
+    : undefined;
+  const { items, recipes } = buildItems(byCategory, localize ? { localize } : {});
 
   const dropData = await readJson<DropDataAll>(path.join(RAW_DIR, 'drop-data', 'all.json'));
   const wanted = new Set(items.flatMap((item) => item.dropKeys));
@@ -92,6 +103,8 @@ async function main(): Promise<void> {
   await writeFile(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
 
   console.log('✓ 建置完成', meta.stats);
+  if (normalized.duplicatesRemoved > 0)
+    console.log(`ℹ 合併 ${normalized.duplicatesRemoved} 筆重複的掉落列`);
   if (normalized.malformed > 0) console.warn(`⚠ 略過 ${normalized.malformed} 筆結構異常的掉落列`);
 }
 

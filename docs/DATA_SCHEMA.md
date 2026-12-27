@@ -20,8 +20,28 @@
 
 ## 範圍外（第一版）
 
-- Mod 掉落（`modLocations`、`enemyModTables`）。
+- 外觀類物品（Skins、Sigils、Glyphs）：商人販售的約 430 筆外觀商品不納入。
 - 零件本身的製作材料：上游 `warframe-items` 沒有提供（如 Excalibur Chassis 的製作素材）。
+
+## 中文名稱（`Item.names`）
+
+- 來源：`warframe-items` 的 `data/json/i18n/tc.json`（台灣官方繁中）與 `zh.json`（中國官方簡中），皆為遊戲內字串，以 `uniqueName` 對應。
+- `names.tc`＝台灣譯名；`names.zh`＝中國譯名經 OpenCC（cn→tw）轉成**繁體字**。兩地譯名常不同（約三分之一），例如 Molt Augmented：tc「蛻變賜力」、zh「蛻化·升騰」，所以兩套都保留供搜尋。
+- 與回退值相同的欄位不儲存（tc 與英文相同、zh 與 tc 相同）。前端回退順序：`zh → tc → 英文`、`tc → 英文`。
+- 零件只存零件本身的名稱（如「機體」），完整名稱由前端組合成「成品＋零件」（`Excalibur 機體`）。
+- 搜尋會忽略空白與標點：官方簡中名稱常含間隔號（`蜕化·升腾`），使用者不會輸入它。
+- 目前不支援直接輸入簡體字搜尋（輸入需為繁體字）。
+
+## 納入的分類與比對規則
+
+- 分類：戰甲、各類武器、Archwing、護衛、寵物、Railjack、資源、雜項、零件、裝備，以及 **Mods、Arcanes**（M1 回修加入：商人販售的大宗是 Mod 與奧祕）。
+- **去重**：上游「敵人→物品」與「物品→敵人」是同一批事實的兩種索引，合併為一筆，並保留任一邊提供的額外機率欄位。`validate` 會擋下身分相同的重複列。
+- **名稱比對**：先精確比對，失敗才用不分大小寫比對（例如 drop-data 的 `Path of Statues` 對 items 的 `Path Of Statues`），且只在唯一對應時採用。商人的增幅 Mod 商品會去除尾端的 `(戰甲名稱)`。
+- **零件的掉落名稱**：上游有 `drops` 時以它為準；沒有（新內容）時，以「成品名稱＋零件名稱」推出 `Brysko Chassis Blueprint`／`Brysko Blueprint` 這類慣例名稱，讓人工清單與日後上游補上的資料都能對上。
+
+## 上游尚未收錄的新內容
+
+遊戲更新後，`warframe-drop-data` 與 `warframe-items` 的更新速度不同步（例如 Update 45 的 Brysko：`warframe-items` 已有戰甲本身，`warframe-drop-data` 沒有任何掉落或商人資料）。這類缺口用 `data-src/vendors.manual.json` 補，**每一筆都必須附 `source` 出處網址**，見 ADR 0004。
 
 ## Baro Ki'Teer 與人工資料
 

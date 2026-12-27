@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION, type DropSource, type Meta } from '../../src/core/types';
 import { validateDataset, type Dataset } from '../lib/validate';
 
-const NO_FLOORS = { items: 0, recipes: 0, sourceKeys: 0, sourceRows: 0 };
+const NO_FLOORS = { items: 0, recipes: 0, sourceKeys: 0, sourceRows: 0, localizedItems: 0 };
 
 const source = (over: Partial<DropSource> = {}): DropSource => ({
   kind: 'mission',
@@ -39,6 +39,7 @@ function makeDataset(over: Partial<Dataset> = {}): Dataset {
         .flat()
         .filter((row) => row.kind === 'vendor').length,
       unmatchedDropNames: 0,
+      localizedItems: merged.items.filter((item) => 'names' in item).length,
     },
   };
   return { ...merged, meta, ...(over.meta ? { meta: over.meta } : {}) };
@@ -169,5 +170,12 @@ describe('validateDataset', () => {
       sources: { A: [source({ cost: [{ currency: 'standing', amount: 1 }] })] },
     });
     expect(validateDataset(ds, undefined, NO_FLOORS).errors.join('\n')).toContain('非商人來源');
+  });
+
+  it('同一素材出現身分相同的重複列時失敗（代表管線沒有去重）', () => {
+    const ds = makeDataset({ sources: { A: [source(), source()] } });
+    expect(validateDataset(ds, undefined, NO_FLOORS).errors.join('\n')).toContain('重複列');
+    const different = makeDataset({ sources: { A: [source(), source({ chance: 11 })] } });
+    expect(validateDataset(different, undefined, NO_FLOORS).errors).toEqual([]);
   });
 });
