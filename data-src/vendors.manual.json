@@ -1,3 +1,40 @@
 {
-  "offers": []
+  "offers": [
+    {
+      "vendor": "Takkatamma (Lastbloom Lounge)",
+      "group": "Fornax Alliance",
+      "availability": "always",
+      "item": "Brysko Chassis Blueprint",
+      "rank": "Feature",
+      "cost": [{ "currency": "standing", "amount": 20000 }],
+      "source": "https://wiki.warframe.com/w/Takkatamma"
+    },
+    {
+      "vendor": "Takkatamma (Lastbloom Lounge)",
+      "group": "Fornax Alliance",
+      "availability": "always",
+      "item": "Brysko Neuroptics Blueprint",
+      "rank": "Feature",
+      "cost": [{ "currency": "standing", "amount": 20000 }],
+      "source": "https://wiki.warframe.com/w/Takkatamma"
+    },
+    {
+      "vendor": "Takkatamma (Lastbloom Lounge)",
+      "group": "Fornax Alliance",
+      "availability": "always",
+      "item": "Brysko Systems Blueprint",
+      "rank": "Feature",
+      "cost": [{ "currency": "standing", "amount": 20000 }],
+      "source": "https://wiki.warframe.com/w/Takkatamma"
+    },
+    {
+      "vendor": "Takkatamma (Lastbloom Lounge)",
+      "group": "Fornax Alliance",
+      "availability": "always",
+      "item": "Brysko Blueprint",
+      "rank": "Celebrity",
+      "cost": [{ "currency": "standing", "amount": 50000 }],
+      "source": "https://wiki.warframe.com/w/Takkatamma"
+    }
+  ]
 }

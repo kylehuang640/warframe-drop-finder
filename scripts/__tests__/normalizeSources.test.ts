@@ -135,4 +135,64 @@ describe('normalizeSources', () => {
     expect(bad.malformed).toBe(3);
     expect(bad.rows).toBe(0);
   });
+
+  it('Mod 的「敵人→Mod」與「Mod→敵人」是同一批事實：去重後只留一筆並合併額外欄位', () => {
+    const result = normalizeSources(
+      {
+        enemyModTables: [
+          {
+            enemyName: 'Tusk Thumper',
+            enemyModDropChance: '15.00', // 上游偶爾把機率寫成字串
+            mods: [{ modName: 'Target Acquired', rarity: 'Uncommon', chance: 12.5 }],
+          },
+        ],
+        modLocations: [
+          {
+            modName: 'Target Acquired',
+            enemies: [
+              {
+                enemyName: 'Tusk Thumper',
+                enemyModDropChance: 15,
+                rarity: 'Uncommon',
+                chance: 12.5,
+              },
+            ],
+          },
+        ],
+      },
+      new Set(['Target Acquired']),
+    );
+    expect(result.sources['Target Acquired']).toEqual([
+      {
+        kind: 'enemy',
+        place: 'Tusk Thumper',
+        rarity: 'Uncommon',
+        chance: 12.5,
+        quantity: 1,
+        enemyModDropChance: 15,
+      },
+    ]);
+    expect(result.duplicatesRemoved).toBe(1);
+    expect(result.rows).toBe(1);
+  });
+
+  it('身分不同的列（不同地點或機率）不會被誤合併', () => {
+    const result = normalizeSources(
+      {
+        sortieRewards: [
+          { itemName: 'Oxium', rarity: 'Common', chance: 10 },
+          { itemName: 'Oxium', rarity: 'Common', chance: 20 },
+        ],
+        transientRewards: [
+          {
+            objectiveName: 'Somewhere',
+            rewards: [{ itemName: 'Oxium', rarity: 'Common', chance: 10 }],
+          },
+        ],
+      },
+      wanted,
+    );
+    expect(result.sources['Oxium']).toHaveLength(3);
+    expect(result.duplicatesRemoved).toBe(0);
+  });
 });

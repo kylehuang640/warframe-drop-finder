@@ -3,7 +3,13 @@ import { parseManualVendors } from '../lib/manualVendors';
 import { normalizeSources } from '../lib/normalizeSources';
 import type { DropDataAll } from '../lib/upstream';
 
-const wanted = new Set(['Axidrol Alloy', 'Orokin Cell', 'Corvas Stock', 'Exilus Weapon Adapter']);
+const wanted = new Set([
+  'Axidrol Alloy',
+  'Orokin Cell',
+  'Corvas Stock',
+  'Exilus Weapon Adapter',
+  'Path Of Statues', // items 資料的大小寫與 drop-data 不同
+]);
 
 const syndicates: NonNullable<DropDataAll['syndicates']> = {
   'Solaris United': [
@@ -22,6 +28,14 @@ const syndicates: NonNullable<DropDataAll['syndicates']> = {
       chance: 100,
       place: 'Cephalon Simaris, Complete Uranus Junction',
       standing: 5000,
+    },
+    // 增幅 Mod：商品名稱帶戰甲名稱後綴，且大小寫與 items 不同
+    {
+      item: 'Path of Statues (Atlas)',
+      rarity: 'Rare',
+      chance: 100,
+      place: 'The Perrin Sequence, Neutral',
+      standing: 15000,
     },
     // 沒有階級（逗號）的地點
     { item: 'Orokin Cell', rarity: 'Rare', chance: 100, place: 'Somewhere', standing: 250 },
@@ -67,6 +81,25 @@ describe('商人（聲望兌換）', () => {
     expect(row).not.toHaveProperty('rank');
   });
 
+  it('增幅 Mod 的「(戰甲名)」後綴會被去除，並以不分大小寫的唯一對應連到 Mod', () => {
+    const row = result.sources['Path Of Statues']?.[0];
+    expect(row).toMatchObject({
+      kind: 'vendor',
+      rank: 'Neutral',
+      cost: [{ currency: 'standing', amount: 15000 }],
+    });
+    expect(row).not.toHaveProperty('blueprint');
+  });
+
+  it('大小寫比對不唯一時視為對不上，不亂配', () => {
+    const ambiguous = normalizeSources(
+      { sortieRewards: [{ itemName: 'oxium', rarity: 'Common', chance: 1 }] },
+      new Set(['Oxium', 'OXIUM']),
+    );
+    expect(ambiguous.rows).toBe(0);
+    expect(ambiguous.unmatched.get('oxium')).toBe(1);
+  });
+
   it('對不上的商品記為 unmatched，聲望不合法的列被略過', () => {
     expect(result.unmatched.get('Mystery Sigil')).toBe(1);
     expect(result.malformed).toBe(1);
@@ -83,6 +116,7 @@ describe('人工維護商人清單（Baro Ki’Teer 等）', () => {
       { currency: 'ducats', amount: 5 },
       { currency: 'credits', amount: 5 },
     ],
+    source: 'https://wiki.warframe.com/w/Baro_Ki%27Teer',
   };
 
   it('合法資料會轉成 vendor 來源，並保留 rotating 與雙貨幣', () => {
@@ -105,6 +139,16 @@ describe('人工維護商人清單（Baro Ki’Teer 等）', () => {
     const parsed = parseManualVendors({ offers: [{ ...offer, item: 'Typo Item' }] });
     const result = normalizeSources({}, wanted, parsed.offers);
     expect(result.manualUnmatched).toEqual(['Typo Item']);
+  });
+
+  it('沒有出處（source）的資料會被拒絕：數字必須可查證', () => {
+    const { source: _omit, ...withoutSource } = offer;
+    void _omit;
+    const parsed = parseManualVendors({
+      offers: [withoutSource, { ...offer, source: 'not a url' }],
+    });
+    expect(parsed.offers).toHaveLength(0);
+    expect(parsed.errors.join('\n')).toContain('source');
   });
 
   it('格式不合法時回報錯誤', () => {

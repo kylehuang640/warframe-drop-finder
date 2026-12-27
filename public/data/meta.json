@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 2,
-  "generatedAt": "2026-12-20T09:19:34.203Z",
+  "schemaVersion": 3,
+  "generatedAt": "2026-12-26T16:10:42.381Z",
   "upstream": {
     "dropData": {
       "hash": "62a31dc5c65e76de178b7ed5fbf465b7",
@@ -13,11 +13,12 @@
     }
   },
   "stats": {
-    "items": 5049,
-    "recipes": 1037,
-    "sourceKeys": 1977,
-    "sourceRows": 26411,
-    "vendorRows": 691,
-    "unmatchedDropNames": 1901
+    "items": 7073,
+    "recipes": 1040,
+    "sourceKeys": 3363,
+    "sourceRows": 37205,
+    "vendorRows": 1378,
+    "unmatchedDropNames": 779,
+    "localizedItems": 5370
   }
 }

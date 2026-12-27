@@ -12,11 +12,14 @@ const item = (id: string, name: string, category: string, extra: Partial<Item> =
 
 /** 測試用的小型資料（虛構名稱，與實際遊戲資料無關）。 */
 export const miniItems: Item[] = [
-  item('/w/frame', 'Test Frame', 'Warframes'),
+  item('/w/frame', 'Test Frame', 'Warframes', { names: { tc: '測試戰甲', zh: '試驗戰甲' } }),
   item('/c/chassis', 'Chassis', 'Components', {
     parentIds: ['/w/frame'],
     dropKeys: ['Test Frame Chassis Blueprint'],
+    names: { tc: '機體' },
   }),
+  // 對應官方實例：台灣譯名與中國譯名不同，且中國譯名含間隔號
+  item('/a/molt', 'Molt Mini', 'Arcanes', { names: { tc: '迷你蛻變', zh: '迷你蛻化·升騰' } }),
   item('/m/cell', 'Cell', 'Misc'),
   item('/r/crafted', 'Crafted Thing', 'Resources'),
   item('/r/ore', 'Ore', 'Resources'),

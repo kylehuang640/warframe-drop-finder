@@ -23,7 +23,13 @@ export const MAX_DROP_RATIO = 0.2;
 export const MAX_CHANCE = 1000;
 
 /** 絕對下限：避免第一次建置就是空資料。 */
-export const MIN_COUNTS = { items: 500, recipes: 100, sourceKeys: 100, sourceRows: 1000 } as const;
+export const MIN_COUNTS = {
+  items: 500,
+  recipes: 100,
+  sourceKeys: 100,
+  sourceRows: 1000,
+  localizedItems: 1000,
+} as const;
 
 const MAX_LISTED = 5;
 
@@ -46,6 +52,7 @@ export function computeStats(
       0,
     ),
     unmatchedDropNames,
+    localizedItems: ds.items.filter((item) => item.names).length,
   };
 }
 
@@ -121,6 +128,31 @@ export function validateDataset(
     if (!dropKeys.has(key)) orphanKeys.push(key);
     for (const row of rows) checkSource(key, row, errors);
   }
+  // 同一個素材底下身分完全相同的列＝管線沒有去重（畫面會顯示兩次）
+  const duplicated: string[] = [];
+  for (const [key, rows] of Object.entries(ds.sources)) {
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const identity: Record<string, unknown> = { ...row };
+      for (const field of [
+        'enemyItemDropChance',
+        'enemyBlueprintDropChance',
+        'enemyModDropChance',
+      ]) {
+        delete identity[field];
+      }
+      const signature = JSON.stringify(
+        Object.entries(identity).sort(([a], [b]) => (a < b ? -1 : 1)),
+      );
+      if (seen.has(signature)) {
+        duplicated.push(key);
+        break;
+      }
+      seen.add(signature);
+    }
+  }
+  if (duplicated.length > 0) errors.push(`sources 有重複列（未去重）：${sample(duplicated)}`);
+
   const over100 = Object.entries(ds.sources).flatMap(([key, rows]) =>
     rows.filter((row) => row.chance > 100).map(() => key),
   );

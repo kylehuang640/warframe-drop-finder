@@ -2,7 +2,8 @@ import type { VendorAvailability, VendorCost, VendorCurrency } from '../../src/c
 
 /**
  * 人工維護的商人販售清單（data-src/vendors.manual.json）。
- * 用途：上游沒有的商人資料（例如 Baro Ki'Teer）。數字必須來自可查證的來源，不得憑印象填寫。
+ * 用途：上游還沒收錄的商人資料（新內容，例如 Update 45 的 Fornax Alliance；或 Baro Ki'Teer）。
+ * 數字必須來自可查證的來源，因此 `source`（出處網址）是必填欄位。
  */
 export interface ManualOffer {
   vendor: string;
@@ -11,6 +12,8 @@ export interface ManualOffer {
   item: string;
   cost: VendorCost[];
   rank?: string;
+  /** 出處網址（官方 Wiki 或遊戲內畫面）。不會輸出到 public/data，只用來讓資料可被審查。 */
+  source: string;
 }
 
 const CURRENCIES: readonly VendorCurrency[] = ['standing', 'ducats', 'credits'];
@@ -40,6 +43,9 @@ export function parseManualVendors(input: unknown): { offers: ManualOffer[]; err
     const vendor = text(raw['vendor']);
     const group = text(raw['group']);
     const item = text(raw['item']);
+    const rawSource = text(raw['source']);
+    const source = rawSource && /^https?:\/\//.test(rawSource) ? rawSource : undefined;
+    if (!source) errors.push(`${where} 缺少 source（出處網址，需以 http(s):// 開頭）`);
     const availability = raw['availability'];
     if (!vendor || !group || !item) errors.push(`${where} 缺少 vendor/group/item`);
     if (!AVAILABILITY.includes(availability as VendorAvailability)) {
@@ -72,6 +78,7 @@ export function parseManualVendors(input: unknown): { offers: ManualOffer[]; err
       vendor &&
       group &&
       item &&
+      source &&
       AVAILABILITY.includes(availability as VendorAvailability) &&
       cost.length > 0
     ) {
@@ -79,6 +86,7 @@ export function parseManualVendors(input: unknown): { offers: ManualOffer[]; err
         vendor,
         group,
         item,
+        source,
         availability: availability as VendorAvailability,
         cost,
         ...(rank ? { rank } : {}),

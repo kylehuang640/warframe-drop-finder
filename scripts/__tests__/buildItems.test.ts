@@ -79,4 +79,48 @@ describe('buildItems', () => {
     });
     expect(r.items).toHaveLength(2);
   });
+
+  it('零件沒有 drops 時，以「成品名稱＋零件名稱」推出掉落表慣例的名稱（新內容尚未被上游收錄）', () => {
+    const r = buildItems({
+      Warframes: [{ uniqueName: '/W/New', name: 'Newframe', category: 'Warframes' }],
+      Components: [
+        {
+          uniqueName: '/C/Chassis',
+          name: 'Chassis',
+          category: 'Components',
+          parentUniqueNames: ['/W/New'],
+        },
+        {
+          uniqueName: '/C/Main',
+          name: 'Blueprint',
+          category: 'Components',
+          parentUniqueNames: ['/W/New'],
+        },
+      ],
+    });
+    expect(r.items.find((i) => i.id === '/C/Chassis')?.dropKeys).toEqual([
+      'Newframe Chassis',
+      'Newframe Chassis Blueprint',
+    ]);
+    // 主藍圖的名稱沒有零件名稱
+    expect(r.items.find((i) => i.id === '/C/Main')?.dropKeys).toEqual(['Newframe Blueprint']);
+  });
+
+  it('有 drops 的零件仍以上游 drops 為準，不套用推測名稱', () => {
+    const r = buildItems({
+      Warframes: [{ uniqueName: '/W/Old', name: 'Oldframe', category: 'Warframes' }],
+      Components: [
+        {
+          uniqueName: '/C/Sys',
+          name: 'Systems',
+          category: 'Components',
+          parentUniqueNames: ['/W/Old'],
+          drops: [{ type: 'Oldframe Systems Blueprint' }],
+        },
+      ],
+    });
+    expect(r.items.find((i) => i.id === '/C/Sys')?.dropKeys).toEqual([
+      'Oldframe Systems Blueprint',
+    ]);
+  });
 });

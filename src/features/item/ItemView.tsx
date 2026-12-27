@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Catalog } from '@/core/catalog';
 import { expandRecipe } from '@/core/recipe';
-import { categoryLabel, t } from '@/i18n';
+import { categoryLabel, t, useLocale } from '@/i18n';
 import { SourceBlocks } from '@/shared/components/SourceBlocks';
 import { homeHref, itemHref } from '@/shared/lib/hashRoute';
 
@@ -86,6 +86,7 @@ function MaterialCard({ catalog, material }: { catalog: Catalog; material: Mater
 /** 物品頁內容。純粹以傳入的 catalog 渲染，方便測試。 */
 export function ItemView({ catalog, id }: { catalog: Catalog; id: string }) {
   const [depth, setDepth] = useState<Depth>('all');
+  const locale = useLocale();
   const item = catalog.byId.get(id);
   const hasRecipe = catalog.recipes[id] !== undefined;
 
@@ -101,15 +102,19 @@ export function ItemView({ catalog, id }: { catalog: Catalog; id: string }) {
       id: materialId,
       quantity,
       name: catalog.byId.has(materialId)
-        ? catalog.displayName(materialId)
+        ? catalog.displayName(materialId, locale)
         : t('recipe.unknownItem', { id: materialId }),
       known: catalog.byId.has(materialId),
     }));
-    list.sort((a, b) => a.name.localeCompare(b.name));
+    list.sort((a, b) => a.name.localeCompare(b.name, locale === 'en' ? 'en' : 'zh-Hant'));
     return { materials: list, cycles: [...new Set(found)] };
-  }, [catalog, id, depth, hasRecipe]);
+  }, [catalog, id, depth, hasRecipe, locale]);
 
   if (!item) return <NotFound />;
+  // 另一種語言的名稱（中文介面顯示英文原名，反之亦然）
+  const primaryName = catalog.displayName(item.id, locale);
+  const otherName = catalog.displayName(item.id, locale === 'en' ? 'zh-Hant' : 'en');
+  const alternate = otherName !== primaryName ? otherName : undefined;
 
   return (
     <article>
@@ -117,8 +122,9 @@ export function ItemView({ catalog, id }: { catalog: Catalog; id: string }) {
         ← {t('item.backHome')}
       </a>
       <header className="mt-3 mb-6">
-        <h2 className="text-2xl font-bold tracking-tight">{catalog.displayName(item.id)}</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{primaryName}</h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {alternate ? `${alternate} · ` : ''}
           {categoryLabel(item.category)}
         </p>
       </header>
@@ -133,7 +139,7 @@ export function ItemView({ catalog, id }: { catalog: Catalog; id: string }) {
           {cycles.length > 0 ? (
             <p role="alert" className="mb-3 text-sm text-amber-700 dark:text-amber-300">
               {t('recipe.cycleWarning', {
-                names: cycles.map((c) => catalog.displayName(c)).join(', '),
+                names: cycles.map((c) => catalog.displayName(c, locale)).join(', '),
               })}
             </p>
           ) : null}
